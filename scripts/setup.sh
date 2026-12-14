@@ -164,11 +164,11 @@ curl -s -c /tmp/c.txt -X POST 'http://localhost:8069/web/session/authenticate' \
   -H 'Content-Type: application/json' \
   -d '{\"jsonrpc\":\"2.0\",\"method\":\"call\",\"params\":{\"db\":\"pocdb\",\"login\":\"admin\",\"password\":\"admin\"}}' > /dev/null
 
-WEB_SUB=\$(curl -s -X POST 'http://localhost:8080/realms/web-realm/protocol/openid-connect/token' \
+WEB_SUB=\$(curl -s -X POST 'http://keycloak:8080/realms/web-realm/protocol/openid-connect/token' \
   -d 'client_id=web-app-client&username=testuser&password=Test1234!&grant_type=password' \
   | python3 -c 'import sys,json,base64; t=json.load(sys.stdin)[\"access_token\"].split(\".\")[1]; t+=\"==\"*(4-len(t)%4); print(json.loads(base64.b64decode(t))[\"sub\"])' 2>/dev/null || echo '')
 
-MOB_SUB=\$(curl -s -X POST 'http://localhost:8080/realms/mobile-realm/protocol/openid-connect/token' \
+MOB_SUB=\$(curl -s -X POST 'http://keycloak:8080/realms/mobile-realm/protocol/openid-connect/token' \
   -d 'client_id=mobile-app-client&username=testuser&password=Test1234!&grant_type=password' \
   | python3 -c 'import sys,json,base64; t=json.load(sys.stdin)[\"access_token\"].split(\".\")[1]; t+=\"==\"*(4-len(t)%4); print(json.loads(base64.b64decode(t))[\"sub\"])' 2>/dev/null || echo '')
 

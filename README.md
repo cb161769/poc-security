@@ -770,6 +770,38 @@ curl -X POST http://localhost:8000/api/v1/mobile/transfers \
 
 > El canal mobile rechaza con HTTP 415 si el body **no** está cifrado. El canal web acepta JSON plano.
 
+### Utilidad: consultar, registrar y migrar usuarios (`kc-users.mjs`)
+
+Consulta si un usuario existe en `mobile-realm`, lo registra o lo migra desde `x_api_usuarios` (Odoo) conservando su contraseña. Se ejecuta aparte, **no dentro de `api-node`**, con una cuenta de servicio en lugar del admin de `master`.
+
+Los comandos son PowerShell y se ejecutan desde la raíz del repo.
+
+**1. Crear la cuenta de servicio** (una sola vez):
+
+```powershell
+$secret = [guid]::NewGuid().ToString('N')
+$kcadm = "/opt/keycloak/bin/kcadm.sh"
+docker exec keycloak-server $kcadm config credentials --server http://localhost:8080 --realm master --user admin --password admin
+docker exec keycloak-server $kcadm create clients -r mobile-realm -s clientId=user-migration -s publicClient=false -s serviceAccountsEnabled=true -s standardFlowEnabled=false -s secret=$secret
+docker exec keycloak-server $kcadm add-roles -r mobile-realm --uusername service-account-user-migration --cclientid realm-management --rolename manage-users --rolename view-users
+```
+
+**2. Ejecutar el script** dentro de la red del compose (Odoo no publica puertos):
+
+```powershell
+$run = "run","--rm","--network","poc-security_secure-net","-v","${PWD}/scripts:/s","-e","KC_CLIENT_SECRET=$secret","-e","ODOO_PASS=admin","node:20-alpine","node","/s/kc-users.mjs"
+
+docker @run check testuser                    # ¿existe?
+docker @run register nuevo@poc.com Ana Perez  # crear si no existe
+docker @run migrate                           # simulación
+docker @run migrate --apply                   # migra de verdad
+```
+
+> - La migración respeta los roles y el estado de Odoo: los `admin-api` llegan como administradores y los inactivos quedan deshabilitados.
+> - Los dos hashes de ejemplo de `x_api_usuarios.csv` son de relleno y se omiten (`OMITIDO`).
+> - Un usuario registrado recibe una contraseña temporal y debe cambiarla en la pantalla de Keycloak; hasta entonces `grant_type=password` falla.
+> - Al terminar, elimina el cliente `user-migration`: su rol `manage-users` permite cambiar cualquier contraseña del realm.
+
 ---
 
 ## Endpoints disponibles
